@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestionnaire de tâches</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="conteneur">
+    <header class="en-tete">
+      <h1>Gestionnaire de tâches</h1>
+      <p class="sous-titre">Les données sont conservées par le serveur Python dans un fichier JSON.</p>
+    </header>
+
+    <section class="carte" aria-labelledby="titre-formulaire">
+      <h2 id="titre-formulaire">Nouvelle tâche</h2>
+      <form id="formulaire-tache" novalidate>
+        <div class="champ">
+          <label for="titre">Titre <span class="obligatoire" aria-hidden="true">*</span></label>
+          <input id="titre" name="titre" type="text" maxlength="120" required autocomplete="off">
+        </div>
+        <div class="champ">
+          <label for="description">Description <span class="facultatif">(facultatif)</span></label>
+          <textarea id="description" name="description" rows="3" maxlength="1000"></textarea>
+        </div>
+        <div class="champ">
+          <label for="date-limite">Date limite <span class="facultatif">(facultatif)</span></label>
+          <input id="date-limite" name="dateLimite" type="date">
+        </div>
+        <p id="erreurs-formulaire" class="erreurs" role="alert" aria-live="assertive"></p>
+        <div class="actions-formulaire">
+          <button type="submit" id="bouton-valider" class="bouton primaire">Ajouter la tâche</button>
+          <button type="button" id="bouton-annuler" class="bouton secondaire" hidden>Annuler la modification</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="carte" aria-labelledby="titre-liste">
+      <div class="en-tete-liste">
+        <h2 id="titre-liste">Mes tâches</h2>
+        <p id="compteur" class="compteur" aria-live="polite"></p>
+      </div>
+      <div class="filtres" role="group" aria-label="Filtrer les tâches">
+        <button type="button" class="bouton filtre" data-filtre="toutes" aria-pressed="true">Toutes</button>
+        <button type="button" class="bouton filtre" data-filtre="aFaire" aria-pressed="false">À faire</button>
+        <button type="button" class="bouton filtre" data-filtre="terminees" aria-pressed="false">Terminées</button>
+      </div>
+      <ul id="liste-taches" class="liste"></ul>
+      <p id="etat-vide" class="etat-vide" hidden>Aucune tâche à afficher.</p>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
