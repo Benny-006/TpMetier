@@ -73,6 +73,7 @@ body {
 }
 
 .bouton:hover { filter: brightness(.96); }
+.bouton:disabled { opacity: .6; cursor: not-allowed; }
 .bouton.primaire { background: var(--primaire); color: #fff; }
 .bouton.primaire:hover { background: var(--primaire-survol); }
 .bouton.secondaire { background: #fff; border-color: var(--bordure); }

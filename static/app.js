@@ -101,11 +101,13 @@
       ? 'Marquer « ' + tache.titre + ' » comme à faire'
       : 'Marquer « ' + tache.titre + ' » comme terminée');
     caseTerminee.addEventListener('change', async function () {
+      var identifiant = tache.id;
       try {
-        await requete('PATCH', API + '/' + encodeURIComponent(tache.id) + '/terminee',
+        await requete('PATCH', API + '/' + encodeURIComponent(identifiant) + '/terminee',
           { terminee: caseTerminee.checked });
         afficherErreurs({});
         await rafraichir();
+        restaurerFocus(identifiant, 'input[type="checkbox"]');
       } catch (erreur) {
         afficherErreurs(erreursDe(erreur));
       }
@@ -137,6 +139,9 @@
         await requete('DELETE', API + '/' + encodeURIComponent(tache.id));
         afficherErreurs({});
         await rafraichir();
+        var actionsRestantes = elements.liste.querySelectorAll('.tache-actions .bouton');
+        if (actionsRestantes.length) actionsRestantes[0].focus();
+        else elements.titre.focus();
       } catch (erreur) {
         afficherErreurs(erreursDe(erreur));
       }
@@ -167,12 +172,27 @@
     });
   }
 
+  /* Après un rendu, les éléments sont remplacés : le focus clavier doit être restauré. */
+  function restaurerFocus(identifiant, selecteur) {
+    var candidats = elements.liste.querySelectorAll(selecteur);
+    for (var i = 0; i < candidats.length; i++) {
+      var element = candidats[i].closest('.tache');
+      if (element && element.dataset.id === identifiant) {
+        candidats[i].focus();
+        return;
+      }
+    }
+  }
+
   async function rafraichir() {
+    elements.liste.setAttribute('aria-busy', 'true');
     try {
       var donnees = await requete('GET', API + '?filtre=' + encodeURIComponent(filtre));
       rendu(donnees.taches || [], donnees.compteurs || { toutes: 0, aFaire: 0, terminees: 0 });
     } catch (erreur) {
       afficherErreurs(erreursDe(erreur));
+    } finally {
+      elements.liste.removeAttribute('aria-busy');
     }
   }
 
@@ -202,6 +222,19 @@
       dateLimite: elements.dateLimite.value
     };
 
+    /* Validation client : retour immédiat, la validation serveur reste la référence. */
+    if (!donnees.titre.trim()) {
+      afficherErreurs({ titre: 'Le titre est obligatoire.' });
+      elements.titre.focus();
+      return;
+    }
+    if (donnees.dateLimite && !/^\d{4}-\d{2}-\d{2}$/.test(donnees.dateLimite)) {
+      afficherErreurs({ dateLimite: 'La date limite doit être au format AAAA-MM-JJ.' });
+      elements.dateLimite.focus();
+      return;
+    }
+
+    elements.boutonValider.disabled = true;
     try {
       if (idEnModification === null) {
         await requete('POST', API, donnees);
@@ -213,6 +246,8 @@
       await rafraichir();
     } catch (erreur) {
       afficherErreurs(erreursDe(erreur));
+    } finally {
+      elements.boutonValider.disabled = false;
     }
   }
 
