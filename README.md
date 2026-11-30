@@ -63,10 +63,26 @@ Option `--port` pour changer le port : `python serveur.py --port 8080`.
 python -m unittest discover -s tests -v
 ```
 
+Résultat : **22 tests réussis** (9 tests d'intégration HTTP, 13 tests unitaires).
+Vérification de pertinence : en remplaçant temporairement `if not titre` par
+`if False` dans `modele.py`, 2 tests échouent (dont `test_validation_serveur`,
+qui reçoit 201 au lieu de 400). Le code a ensuite été restauré.
+
+## Vérification manuelle effectuée
+
+- ajout, modification, suppression, bascule et filtres depuis le navigateur ;
+- persistance confirmée après rechargement de la page (fichier `donnees/taches.json`) ;
+- titre vide refusé côté client **et** côté serveur (400) ;
+- tâche inexistante → 404, JSON invalide → 400, fichier corrompu → 500 ;
+- tentative de traversal `/static/%2e%2e/modele.py` → 403 ;
+- focus clavier conservé après bascule d'une case à cocher.
+
+Le détail des erreurs rencontrées et des corrections est dans [`journal.md`](journal.md).
+
 ## Avancement
 
 - [x] Étape 1 — squelette, structure et documentation
-- [ ] Étape 2 — backend Python (modèle + API)
-- [ ] Étape 3 — frontend HTML/CSS/JS relié à l'API
-- [ ] Étape 4 — validation, cas limites et accessibilité
-- [ ] Étape 5 — tests, journal et relecture finale
+- [x] Étape 2 — backend Python (modèle + API)
+- [x] Étape 3 — frontend HTML/CSS/JS relié à l'API
+- [x] Étape 4 — validation, cas limites et accessibilité
+- [x] Étape 5 — tests, journal et relecture finale
