@@ -17,23 +17,32 @@
     boutonAnnuler: document.getElementById('bouton-annuler'),
     liste: document.getElementById('liste-taches'),
     etatVide: document.getElementById('etat-vide'),
+    etatVideTexte: document.querySelector('#etat-vide p'),
     compteur: document.getElementById('compteur'),
-    filtres: Array.prototype.slice.call(document.querySelectorAll('.bouton.filtre'))
+    filtres: Array.prototype.slice.call(document.querySelectorAll('.bouton.filtre')),
+    statTotal: document.getElementById('stat-total'),
+    statAFaire: document.getElementById('stat-a-faire'),
+    statTerminees: document.getElementById('stat-terminees'),
+    pourcentage: document.getElementById('pourcentage'),
+    barreProgression: document.getElementById('barre-progression'),
+    barre: document.querySelector('.barre'),
+    boutonTheme: document.getElementById('bouton-theme')
   };
 
   var filtre = 'toutes';
   var idEnModification = null;
 
   function afficherErreurs(donnees) {
+    var message = '';
     if (typeof donnees === 'string') {
-      elements.erreurs.textContent = donnees;
+      message = donnees;
     } else if (donnees && typeof donnees === 'object') {
-      elements.erreurs.textContent = Object.keys(donnees).map(function (cle) {
+      message = Object.keys(donnees).map(function (cle) {
         return donnees[cle];
       }).join(' ');
-    } else {
-      elements.erreurs.textContent = '';
     }
+    elements.erreurs.textContent = message;
+    elements.erreurs.hidden = !message;
   }
 
   async function requete(method, url, corps) {
@@ -160,12 +169,23 @@
     });
 
     elements.etatVide.hidden = taches.length > 0;
-    elements.etatVide.textContent = compteurs.toutes === 0
+    elements.etatVideTexte.textContent = compteurs.toutes === 0
       ? 'Aucune tâche. Ajoutez-en une avec le formulaire.'
       : 'Aucune tâche pour ce filtre.';
 
     elements.compteur.textContent = compteurs.toutes + ' tâche(s) · ' +
       compteurs.aFaire + ' à faire · ' + compteurs.terminees + ' terminée(s)';
+
+    elements.statTotal.textContent = compteurs.toutes;
+    elements.statAFaire.textContent = compteurs.aFaire;
+    elements.statTerminees.textContent = compteurs.terminees;
+
+    var pourcent = compteurs.toutes
+      ? Math.round(compteurs.terminees / compteurs.toutes * 100)
+      : 0;
+    elements.pourcentage.textContent = pourcent + ' %';
+    elements.barreProgression.style.width = pourcent + '%';
+    elements.barre.setAttribute('aria-valuenow', String(pourcent));
 
     elements.filtres.forEach(function (boutonFiltre) {
       boutonFiltre.setAttribute('aria-pressed', String(boutonFiltre.dataset.filtre === filtre));
@@ -251,7 +271,36 @@
     }
   }
 
+  /* Thème clair/sombre : simple préférence locale, sans interaction avec l'API. */
+  function initialiserTheme() {
+    var theme = 'light';
+    try {
+      if (localStorage.getItem('tp3.theme') === 'dark') theme = 'dark';
+    } catch (erreur) {
+      theme = 'light';
+    }
+
+    function appliquer(valeur) {
+      document.documentElement.dataset.theme = valeur;
+      elements.boutonTheme.textContent = valeur === 'dark' ? '☀️' : '🌙';
+      elements.boutonTheme.setAttribute('aria-label',
+        valeur === 'dark' ? 'Activer le thème clair' : 'Activer le thème sombre');
+    }
+
+    appliquer(theme);
+    elements.boutonTheme.addEventListener('click', function () {
+      theme = theme === 'dark' ? 'light' : 'dark';
+      appliquer(theme);
+      try {
+        localStorage.setItem('tp3.theme', theme);
+      } catch (erreur) {
+        /* Le thème reste actif pour cette session même sans stockage. */
+      }
+    });
+  }
+
   function initialiser() {
+    initialiserTheme();
     elements.formulaire.addEventListener('submit', soumettreFormulaire);
     elements.boutonAnnuler.addEventListener('click', function () {
       reinitialiserFormulaire();
