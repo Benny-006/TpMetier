@@ -106,6 +106,110 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.appel("GET", "/api/taches/" + identifiant)[0], 404)
         self.assertEqual(self.appel("DELETE", "/api/taches/" + identifiant)[0], 404)
 
+    def creer(self, titre, description="", date_limite=""):
+        statut, corps = self.appel("POST", "/api/taches", {
+            "titre": titre, "description": description, "dateLimite": date_limite,
+        })
+        self.assertEqual(statut, 201)
+        return json.loads(corps)["tache"]
+
+    def test_recherche_et_compteurs_globaux(self):
+        self.creer("Acheter du lait", "courses du samedi")
+        self.creer("Rapport", "revoir le LAIT avec l'équipe")
+        self.creer("Autre chose")
+
+        statut, corps = self.appel("GET", "/api/taches?q=LAIT")
+        self.assertEqual(statut, 200)
+        donnees = json.loads(corps)
+        self.assertEqual(
+            sorted(t["titre"] for t in donnees["taches"]),
+            ["Acheter du lait", "Rapport"],
+        )
+        self.assertEqual(donnees["compteurs"], {"toutes": 3, "aFaire": 3, "terminees": 0})
+
+        statut, corps = self.appel("GET", "/api/taches?q=")
+        self.assertEqual(statut, 200)
+        self.assertEqual(len(json.loads(corps)["taches"]), 3)
+
+    def test_tri_et_ordre(self):
+        self.creer("banane")
+        self.creer("Abricot")
+        self.creer("cerise")
+
+        statut, corps = self.appel("GET", "/api/taches?tri=titre&ordre=asc")
+        self.assertEqual(statut, 200)
+        self.assertEqual([t["titre"] for t in json.loads(corps)["taches"]],
+                         ["Abricot", "banane", "cerise"])
+
+        statut, corps = self.appel("GET", "/api/taches?tri=titre&ordre=desc")
+        self.assertEqual(statut, 200)
+        self.assertEqual([t["titre"] for t in json.loads(corps)["taches"]],
+                         ["cerise", "banane", "Abricot"])
+
+        statut, corps = self.appel("GET", "/api/taches")
+        self.assertEqual(statut, 200)
+        self.assertEqual([t["titre"] for t in json.loads(corps)["taches"]],
+                         ["cerise", "Abricot", "banane"])
+
+    def test_tri_par_date_limite(self):
+        self.creer("Sans date")
+        self.creer("Tôt", date_limite="2026-01-05")
+        self.creer("Tard", date_limite="2026-12-31")
+
+        statut, corps = self.appel("GET", "/api/taches?tri=dateLimite&ordre=asc")
+        self.assertEqual(statut, 200)
+        self.assertEqual([t["titre"] for t in json.loads(corps)["taches"]],
+                         ["Sans date", "Tôt", "Tard"])
+
+        statut, corps = self.appel("GET", "/api/taches?tri=dateLimite&ordre=desc")
+        self.assertEqual(statut, 200)
+        self.assertEqual([t["titre"] for t in json.loads(corps)["taches"]],
+                         ["Tard", "Tôt", "Sans date"])
+
+    def test_parametres_de_liste_invalides(self):
+        for requete, champ in (
+            ("?filtre=inconnu", "filtre"),
+            ("?tri=dateCreation", "tri"),
+            ("?ordre=croissant", "ordre"),
+        ):
+            statut, corps = self.appel("GET", "/api/taches" + requete)
+            self.assertEqual(statut, 400, requete)
+            self.assertIn(champ, json.loads(corps)["erreurs"])
+
+        statut, corps = self.appel("GET", "/api/taches?tri=dateCreation&ordre=croissant")
+        self.assertEqual(statut, 400)
+        self.assertEqual(set(json.loads(corps)["erreurs"]), {"tri", "ordre"})
+        self.assertEqual(StockageJSON(self.fichier).lire(), [])
+
+    def test_purge_des_terminees(self):
+        statut, corps = self.appel("DELETE", "/api/taches/terminees")
+        self.assertEqual(statut, 200)
+        self.assertEqual(json.loads(corps), {"supprimees": 0})
+
+        gardee = self.creer("À faire")
+        terminee_a = self.creer("Terminée A")
+        terminee_b = self.creer("Terminée B")
+        for tache in (terminee_a, terminee_b):
+            self.assertEqual(
+                self.appel("PATCH", f"/api/taches/{tache['id']}/terminee", {})[0], 200
+            )
+
+        statut, corps = self.appel("DELETE", "/api/taches/terminees")
+        self.assertEqual(statut, 200)
+        self.assertEqual(json.loads(corps), {"supprimees": 2})
+        self.assertEqual([t["id"] for t in StockageJSON(self.fichier).lire()],
+                         [gardee["id"]])
+
+        statut, corps = self.appel("GET", "/api/taches")
+        self.assertEqual(statut, 200)
+        donnees = json.loads(corps)
+        self.assertEqual([t["id"] for t in donnees["taches"]], [gardee["id"]])
+        self.assertEqual(donnees["compteurs"], {"toutes": 1, "aFaire": 1, "terminees": 0})
+
+        statut, corps = self.appel("DELETE", "/api/taches/terminees")
+        self.assertEqual(statut, 200)
+        self.assertEqual(json.loads(corps), {"supprimees": 0})
+
     def test_fichier_statique_sans_traversal(self):
         statut, page = self.appel("GET", "/")
         self.assertEqual(statut, 200)

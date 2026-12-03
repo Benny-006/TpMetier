@@ -17,8 +17,9 @@ from modele import (
     compter,
     creer_tache,
     definir_terminee,
-    filtrer,
+    lister,
     mettre_a_jour,
+    purger_terminees,
 )
 
 BASE = Path(__file__).resolve().parent
@@ -128,10 +129,19 @@ class Gestionnaire(BaseHTTPRequestHandler):
             with self.verrou:
                 taches = self.stockage.lire()
             if len(segments) == 2:
-                filtre = parse_qs(urlparse(self.path).query).get("filtre", ["toutes"])[0]
+                parametres = parse_qs(urlparse(self.path).query)
+                filtre = parametres.get("filtre", ["toutes"])[0]
+                recherche = parametres.get("q", [""])[0]
+                tri = parametres.get("tri", ["creeeLe"])[0]
+                ordre = parametres.get("ordre", ["desc"])[0]
                 self._json(
                     200,
-                    {"taches": filtrer(taches, filtre), "compteurs": compter(taches)},
+                    {
+                        "taches": lister(
+                            taches, filtre=filtre, q=recherche, tri=tri, ordre=ordre
+                        ),
+                        "compteurs": compter(taches),
+                    },
                 )
                 return
             if len(segments) == 3:
@@ -206,7 +216,23 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         segments = self._segments()
-        if len(segments) != 3 or segments[:2] != ["api", "taches"]:
+        if segments[:2] != ["api", "taches"]:
+            self._json(404, {"erreur": "Route inconnue."})
+            return
+        # Route littérale testée avant /api/taches/{id} : « terminees » n'est pas un id.
+        if segments == ["api", "taches", "terminees"]:
+            try:
+                with self.verrou:
+                    taches = self.stockage.lire()
+                    restantes, supprimees = purger_terminees(taches)
+                    if supprimees:
+                        self.stockage.ecrire(restantes)
+            except StockageError as erreur:
+                self._erreur(erreur)
+                return
+            self._json(200, {"supprimees": supprimees})
+            return
+        if len(segments) != 3:
             self._json(404, {"erreur": "Route inconnue."})
             return
         try:

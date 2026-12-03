@@ -91,6 +91,23 @@
           </div>
         </div>
 
+        <div class="outils-liste">
+          <input id="recherche" type="search" placeholder="Rechercher une tâche…" aria-label="Rechercher une tâche">
+          <div class="outils-tri">
+            <select id="tri" aria-label="Trier les tâches">
+              <option value="creeeLe">Plus récentes</option>
+              <option value="titre">Titre</option>
+              <option value="dateLimite">Date limite</option>
+            </select>
+            <select id="ordre" aria-label="Ordre de tri">
+              <option value="desc">Décroissant</option>
+              <option value="asc">Croissant</option>
+            </select>
+            <button type="button" id="bouton-effacer-terminees" class="bouton danger">Effacer les terminées</button>
+          </div>
+        </div>
+        <p id="statut" class="statut" role="status" aria-live="polite" hidden></p>
+
         <div class="filtres" role="group" aria-label="Filtrer les tâches">
           <button type="button" class="bouton filtre" data-filtre="toutes" aria-pressed="true">Toutes</button>
           <button type="button" class="bouton filtre" data-filtre="aFaire" aria-pressed="false">À faire</button>

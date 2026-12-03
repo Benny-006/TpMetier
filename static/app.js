@@ -20,6 +20,11 @@
     etatVideTexte: document.querySelector('#etat-vide p'),
     compteur: document.getElementById('compteur'),
     filtres: Array.prototype.slice.call(document.querySelectorAll('.bouton.filtre')),
+    recherche: document.getElementById('recherche'),
+    tri: document.getElementById('tri'),
+    ordre: document.getElementById('ordre'),
+    boutonEffacer: document.getElementById('bouton-effacer-terminees'),
+    statut: document.getElementById('statut'),
     statTotal: document.getElementById('stat-total'),
     statAFaire: document.getElementById('stat-a-faire'),
     statTerminees: document.getElementById('stat-terminees'),
@@ -30,7 +35,10 @@
   };
 
   var filtre = 'toutes';
+  var tri = 'creeeLe';
+  var ordre = 'desc';
   var idEnModification = null;
+  var minuteurRecherche = null;
 
   function afficherErreurs(donnees) {
     var message = '';
@@ -82,6 +90,26 @@
     return { serveur: erreur.message };
   }
 
+  function afficherStatut(message) {
+    elements.statut.textContent = message;
+    elements.statut.hidden = false;
+  }
+
+  function effacerStatut() {
+    elements.statut.textContent = '';
+    elements.statut.hidden = true;
+  }
+
+  /* Construit l'URL de la liste avec les quatre paramètres attendus par l'API. */
+  function urlListe() {
+    var parametres = new URLSearchParams();
+    parametres.set('filtre', filtre);
+    parametres.set('q', elements.recherche.value.trim());
+    parametres.set('tri', tri);
+    parametres.set('ordre', ordre);
+    return API + '?' + parametres.toString();
+  }
+
   function paragraphe(classe, texte) {
     var element = document.createElement('p');
     element.className = classe;
@@ -111,13 +139,18 @@
       : 'Marquer « ' + tache.titre + ' » comme terminée');
     caseTerminee.addEventListener('change', async function () {
       var identifiant = tache.id;
+      var valeurPrecedente = tache.terminee;
       try {
         await requete('PATCH', API + '/' + encodeURIComponent(identifiant) + '/terminee',
           { terminee: caseTerminee.checked });
         afficherErreurs({});
         await rafraichir();
-        restaurerFocus(identifiant, 'input[type="checkbox"]');
+        if (!restaurerFocus(identifiant, 'input[type="checkbox"]')) {
+          focusRepli();
+        }
       } catch (erreur) {
+        /* L'appel a échoué : la case doit revenir à son état précédent. */
+        caseTerminee.checked = valeurPrecedente;
         afficherErreurs(erreursDe(erreur));
       }
     });
@@ -169,9 +202,13 @@
     });
 
     elements.etatVide.hidden = taches.length > 0;
-    elements.etatVideTexte.textContent = compteurs.toutes === 0
-      ? 'Aucune tâche. Ajoutez-en une avec le formulaire.'
-      : 'Aucune tâche pour ce filtre.';
+    if (elements.recherche.value.trim()) {
+      elements.etatVideTexte.textContent = 'Aucune tâche ne correspond à votre recherche.';
+    } else if (compteurs.toutes === 0) {
+      elements.etatVideTexte.textContent = 'Aucune tâche. Ajoutez-en une avec le formulaire.';
+    } else {
+      elements.etatVideTexte.textContent = 'Aucune tâche pour ce filtre.';
+    }
 
     elements.compteur.textContent = compteurs.toutes + ' tâche(s) · ' +
       compteurs.aFaire + ' à faire · ' + compteurs.terminees + ' terminée(s)';
@@ -192,27 +229,60 @@
     });
   }
 
-  /* Après un rendu, les éléments sont remplacés : le focus clavier doit être restauré. */
+  /* Après un rendu, les éléments sont remplacés : le focus clavier doit être restauré.
+     Renvoie false si la cible a disparu (par exemple à cause du filtre courant). */
   function restaurerFocus(identifiant, selecteur) {
     var candidats = elements.liste.querySelectorAll(selecteur);
     for (var i = 0; i < candidats.length; i++) {
       var element = candidats[i].closest('.tache');
       if (element && element.dataset.id === identifiant) {
         candidats[i].focus();
-        return;
+        return true;
       }
     }
+    return false;
+  }
+
+  /* Repli quand l'élément focalisé a disparu : bouton de filtre actif, sinon champ titre. */
+  function focusRepli() {
+    var filtreActif = elements.filtres.filter(function (boutonFiltre) {
+      return boutonFiltre.dataset.filtre === filtre;
+    })[0];
+    if (filtreActif) filtreActif.focus();
+    else elements.titre.focus();
   }
 
   async function rafraichir() {
+    effacerStatut();
     elements.liste.setAttribute('aria-busy', 'true');
     try {
-      var donnees = await requete('GET', API + '?filtre=' + encodeURIComponent(filtre));
+      var donnees = await requete('GET', urlListe());
       rendu(donnees.taches || [], donnees.compteurs || { toutes: 0, aFaire: 0, terminees: 0 });
     } catch (erreur) {
       afficherErreurs(erreursDe(erreur));
     } finally {
       elements.liste.removeAttribute('aria-busy');
+    }
+  }
+
+  /* Supprime toutes les tâches terminées, puis affiche le résultat dans #statut. */
+  async function effacerTerminees() {
+    clearTimeout(minuteurRecherche);
+    effacerStatut();
+    elements.boutonEffacer.disabled = true;
+    try {
+      var donnees = await requete('DELETE', API + '/terminees');
+      afficherErreurs({});
+      await rafraichir();
+      var nombre = donnees && typeof donnees.supprimees === 'number' ? donnees.supprimees : 0;
+      afficherStatut(nombre > 0
+        ? nombre + ' tâche(s) terminée(s) supprimée(s).'
+        : 'Aucune tâche terminée à supprimer.');
+      elements.boutonEffacer.focus();
+    } catch (erreur) {
+      afficherErreurs(erreursDe(erreur));
+    } finally {
+      elements.boutonEffacer.disabled = false;
     }
   }
 
@@ -231,11 +301,13 @@
     elements.boutonValider.textContent = 'Enregistrer la modification';
     elements.boutonAnnuler.hidden = false;
     afficherErreurs({});
+    effacerStatut();
     elements.titre.focus();
   }
 
   async function soumettreFormulaire(evenement) {
     evenement.preventDefault();
+    effacerStatut();
     var donnees = {
       titre: elements.titre.value,
       description: elements.description.value,
@@ -305,7 +377,22 @@
     elements.boutonAnnuler.addEventListener('click', function () {
       reinitialiserFormulaire();
       afficherErreurs({});
+      effacerStatut();
     });
+    elements.recherche.addEventListener('input', function () {
+      effacerStatut();
+      clearTimeout(minuteurRecherche);
+      minuteurRecherche = setTimeout(rafraichir, 200);
+    });
+    elements.tri.addEventListener('change', function () {
+      tri = elements.tri.value;
+      rafraichir();
+    });
+    elements.ordre.addEventListener('change', function () {
+      ordre = elements.ordre.value;
+      rafraichir();
+    });
+    elements.boutonEffacer.addEventListener('click', effacerTerminees);
     elements.filtres.forEach(function (boutonFiltre) {
       boutonFiltre.addEventListener('click', function () {
         filtre = boutonFiltre.dataset.filtre;

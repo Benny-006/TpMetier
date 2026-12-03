@@ -14,6 +14,8 @@ TITRE_MAX = 120
 DESCRIPTION_MAX = 1000
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FILTRES = ("toutes", "aFaire", "terminees")
+TRIS = ("creeeLe", "titre", "dateLimite")
+ORDRES = ("asc", "desc")
 
 
 class ValidationError(ValueError):
@@ -115,6 +117,60 @@ def filtrer(taches: list[dict], filtre: str = "toutes") -> list[dict]:
     if filtre == "terminees":
         return [tache for tache in taches if tache["terminee"]]
     return list(taches)
+
+
+def rechercher(taches: list[dict], q: str = "") -> list[dict]:
+    """Recherche insensible à la casse dans le titre et la description."""
+    terme = _texte(q).casefold()
+    if not terme:
+        return list(taches)
+    return [
+        tache
+        for tache in taches
+        if terme in tache["titre"].casefold()
+        or terme in tache["description"].casefold()
+    ]
+
+
+def trier(taches: list[dict], tri: str = "creeeLe", ordre: str = "desc") -> list[dict]:
+    """Trie une copie de la liste ; l'ordre des éléments égaux reste stable."""
+    if tri not in TRIS:
+        raise ValidationError({"tri": "Tri inconnu : " + tri})
+    if ordre not in ORDRES:
+        raise ValidationError({"ordre": "Ordre inconnu : " + ordre})
+
+    def cle(tache: dict) -> str:
+        valeur = tache.get(tri, "")
+        if not isinstance(valeur, str):
+            return str(valeur)
+        # Tri alphabétique sans tenir compte des majuscules pour les titres.
+        return valeur.casefold() if tri == "titre" else valeur
+
+    return sorted(taches, key=cle, reverse=(ordre == "desc"))
+
+
+def lister(taches: list[dict], filtre: str = "toutes", q: str = "",
+           tri: str = "creeeLe", ordre: str = "desc") -> list[dict]:
+    """Recherche, filtre puis trie ; valide tous les paramètres d'un coup."""
+    erreurs: dict[str, str] = {}
+    if filtre not in FILTRES:
+        erreurs["filtre"] = "Filtre inconnu : " + filtre
+    if tri not in TRIS:
+        erreurs["tri"] = "Tri inconnu : " + tri
+    if ordre not in ORDRES:
+        erreurs["ordre"] = "Ordre inconnu : " + ordre
+    if erreurs:
+        raise ValidationError(erreurs)
+
+    resultat = rechercher(taches, q)
+    resultat = filtrer(resultat, filtre)
+    return trier(resultat, tri, ordre)
+
+
+def purger_terminees(taches: list[dict]) -> tuple[list[dict], int]:
+    """Retourne les tâches restantes et le nombre de tâches terminées retirées."""
+    conservees = [tache for tache in taches if not tache["terminee"]]
+    return conservees, len(taches) - len(conservees)
 
 
 def compter(taches: list[dict]) -> dict[str, int]:

@@ -248,6 +248,56 @@ body {
 
 @keyframes glisser { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
+/* ---------- Recherche, tri et purge ---------- */
+.outils-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: .9rem;
+}
+
+.outils-liste input[type="search"],
+.outils-liste select {
+  min-width: 0;
+  padding: .6rem .8rem;
+  border: 1px solid var(--bordure);
+  border-radius: 11px;
+  font: inherit;
+  font-size: .88rem;
+  color: var(--texte);
+  background: var(--surface-douce);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.outils-liste input[type="search"] { flex: 1 1 200px; }
+.outils-liste input[type="search"]::placeholder { color: var(--doux); opacity: .8; }
+
+.outils-liste input[type="search"]:focus,
+.outils-liste select:focus {
+  outline: none;
+  border-color: var(--primaire);
+  box-shadow: 0 0 0 4px rgba(91, 91, 214, .14);
+}
+
+.outils-tri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.outils-tri select { flex: 1 1 auto; }
+
+.statut {
+  margin: 0 0 .9rem;
+  padding: .6rem .8rem;
+  border-radius: 11px;
+  background: rgba(15, 155, 108, .10);
+  border: 1px solid rgba(15, 155, 108, .28);
+  color: var(--succes);
+  font-size: .88rem;
+  font-weight: 600;
+}
+
 /* ---------- Filtres et liste ---------- */
 .filtres {
   display: inline-flex;
@@ -337,7 +387,8 @@ body {
 .tache-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
 .tache-actions .bouton { padding: .35rem .6rem; font-size: .78rem; border-radius: 8px; }
 
-.bouton:focus-visible, .champ input:focus-visible, .champ textarea:focus-visible {
+.bouton:focus-visible, .champ input:focus-visible, .champ textarea:focus-visible,
+.outils-liste input:focus-visible, .outils-liste select:focus-visible {
   outline: 3px solid rgba(91, 91, 214, .35);
   outline-offset: 2px;
 }
@@ -366,4 +417,7 @@ body {
   .carte { padding: 1.1rem; }
   .tache { flex-wrap: wrap; }
   .filtres { display: flex; flex-wrap: wrap; }
+  .outils-liste { flex-direction: column; }
+  .outils-tri { flex-direction: column; }
+  .outils-tri select, .outils-tri .bouton { width: 100%; }
 }
